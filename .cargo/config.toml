@@ -1,3 +1,7 @@
+# One file that runs without the Visual C++ redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
 # llama.cpp (translation) is too slow without these on x86. The program checks for them before it uses it.
 # Speech recognition picks the best instructions by itself and runs on any processor.
 [env]

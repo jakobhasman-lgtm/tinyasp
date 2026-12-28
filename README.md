@@ -14,9 +14,9 @@
 Звук не сохраняется и никуда не отправляется. Интернет не нужен.
 
 ## Сборка
-**Windows:** нужны [Rust](https://rustup.rs) и Visual Studio Build Tools 2022 с компонентом «C++». Затем `scripts\build-windows.ps1`, результат: `dist\Tiny Dictation.exe`.
+**Windows:** нужны [Rust](https://rustup.rs) и Visual Studio Build Tools 2022 с компонентом «C++». Затем `scripts\build-windows.ps1`, результат: `dist\TinyDictation.exe`.
 
-**macOS:** нужны `xcode-select --install` и [Rust](https://rustup.rs). Затем `scripts/build-mac.sh`, результат: `dist/Tiny Dictation.app`. При первом запуске разрешите доступ к микрофону, а в «Настройки → Конфиденциальность и безопасность → Универсальный доступ» включите Tiny Dictation, иначе программа не сможет вставлять текст.
+**macOS:** нужны `xcode-select --install` и [Rust](https://rustup.rs). Затем `scripts/build-mac.sh`, результат: `dist/TinyDictation.dmg`. При первом запуске разрешите доступ к микрофону, а в «Настройки → Конфиденциальность и безопасность → Универсальный доступ» включите Tiny Dictation, иначе программа не сможет вставлять текст.
 
 **Стили:** после изменения классов в `src/ui` пересоберите `assets/app.css`:
 `npm i --no-save tailwindcss@4 @tailwindcss/cli@4 && npx tailwindcss -i assets/style.css -o assets/app.css --minify`
