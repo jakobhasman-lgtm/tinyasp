@@ -1,0 +1,52 @@
+[package]
+name = "tiny-dictation"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Push-button offline dictation into any app, based on TinyASR"
+
+[lib]
+name = "tiny_dictation"
+
+[features]
+# Offline translation: not ready, Tajik to Russian loses meaning. Needs Clang and CMake to build.
+translation = ["dep:llama-cpp-2"]
+
+[[test]]
+name = "translation"
+required-features = ["translation"]
+
+[dependencies]
+tinyasr = { path = "vendor/tinyasr" }
+dioxus = { version = "0.7", default-features = false, features = ["desktop", "macro", "html", "hooks", "signals", "launch"] }
+tw_merge = "0.1"
+icons = { version = "0.19", features = ["dioxus"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cpal = "0.18"
+enigo = "0.6"
+arboard = "3"
+flate2 = "1"
+ureq = "3"
+sha2 = "0.10"
+llama-cpp-2 = { version = "0.1", default-features = false, optional = true }
+futures-channel = "0.3"
+futures-util = "0.3"
+tokio = { version = "1", features = ["time"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSResponder"] }
+
+[dev-dependencies]
+hound = "3"
+tempfile = "3"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

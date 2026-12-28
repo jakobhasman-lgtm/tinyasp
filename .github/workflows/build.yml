@@ -1,0 +1,23 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build-mac.sh
+      - run: cargo test --release
+      # zip here: artifact upload drops the executable bit
+      - run: ditto -c -k --keepParent "dist/Tiny Dictation.app" dist/mac.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-apple-silicon, path: dist/mac.zip }
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build-windows.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/*.exe }

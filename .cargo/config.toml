@@ -1,0 +1,7 @@
+# llama.cpp (translation) is too slow without these on x86. The program checks for them before it uses it.
+# Speech recognition picks the best instructions by itself and runs on any processor.
+[env]
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"
