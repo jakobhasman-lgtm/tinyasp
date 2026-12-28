@@ -1,37 +1,38 @@
-# Pushing a tag like v0.1.0 builds, tests and publishes that version.
+# Pushing a tag like v0.1.0 publishes that version: each system's file is added as soon as it is built and tested.
 name: release
 on:
   push:
     tags: ["v*"]
 permissions:
-  contents: read
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # a re-run finds the release already there
+      - run: gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Tiny Dictation ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
   windows:
+    needs: release
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --release --locked
       - run: scripts/build-windows.ps1
         shell: pwsh
-      - uses: actions/upload-artifact@v4
-        with: { name: windows, path: dist/TinyDictation.exe, if-no-files-found: error }
+      - run: gh release upload "$GITHUB_REF_NAME" dist/TinyDictation.exe --clobber
+        shell: bash
   mac:
-    runs-on: macos-15
+    needs: release
+    # Intel: the queue for GitHub's Apple Silicon Macs can be hours long. The .dmg is for both.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --release --locked
+      - run: rustup target add x86_64-apple-darwin
+      # the same target and settings as the build, which then does not start over
+      - run: cargo test --release --locked --target x86_64-apple-darwin
+        env: { MACOSX_DEPLOYMENT_TARGET: "11.0" }
       - run: bash scripts/build-mac.sh
-      - uses: actions/upload-artifact@v4
-        with: { name: mac, path: dist/TinyDictation.dmg, if-no-files-found: error }
-  publish:
-    needs: [windows, mac]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: files, merge-multiple: true }
-      - run: gh release create "$GITHUB_REF_NAME" files/TinyDictation.exe files/TinyDictation.dmg --verify-tag --title "Tiny Dictation ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: gh release upload "$GITHUB_REF_NAME" dist/TinyDictation.dmg --clobber

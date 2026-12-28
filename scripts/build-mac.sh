@@ -35,5 +35,10 @@ plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ln -s /Applications dist/app/Applications
-hdiutil create -volname "Tiny Dictation" -srcfolder dist/app -format UDZO -ov dist/TinyDictation.dmg
+# on GitHub's Macs this fails now and then with "Resource busy"
+for try in 1 2 3 4 5; do
+  hdiutil create -volname "Tiny Dictation" -srcfolder dist/app -format UDZO -ov dist/TinyDictation.dmg && break
+  [ "$try" = 5 ] && exit 1
+  sleep 10
+done
 echo "Готово: dist/TinyDictation.dmg"
