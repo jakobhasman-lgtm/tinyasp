@@ -1,0 +1,45 @@
+# Builds the .dmg and adds it to a release: the one being published, or the latest when started by hand.
+name: mac
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/mac.yml]
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+jobs:
+  dmg:
+    strategy:
+      fail-fast: false
+      # GitHub is often out of free Macs: wait in two queues. The .dmg is for both kinds either way.
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Find the release, and whether the other Mac was faster
+        run: |
+          tag="$GITHUB_REF_NAME"
+          [ "$GITHUB_REF_TYPE" = tag ] || tag=$(gh release view --json tagName --jq .tagName)
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          files=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          case "$files" in *.dmg*) echo "DONE=1" >> "$GITHUB_ENV" ;; esac
+      - uses: actions/checkout@v4
+        if: env.DONE != '1'
+        with: { ref: "${{ env.TAG }}" }
+      - name: Test
+        if: env.DONE != '1'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          # naming the target lets the build below reuse this work
+          cargo test --release --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+      - name: Build
+        if: env.DONE != '1'
+        run: bash scripts/build-mac.sh
+      - name: Add to the release
+        if: env.DONE != '1'
+        run: gh release upload "$TAG" dist/TinyDictation.dmg --clobber

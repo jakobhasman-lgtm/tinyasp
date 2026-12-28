@@ -26,13 +26,4 @@ jobs:
         shell: bash
   mac:
     needs: release
-    # Intel: the queue for GitHub's Apple Silicon Macs can be hours long. The .dmg is for both.
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup target add x86_64-apple-darwin
-      # the same target and settings as the build, which then does not start over
-      - run: cargo test --release --locked --target x86_64-apple-darwin
-        env: { MACOSX_DEPLOYMENT_TARGET: "11.0" }
-      - run: bash scripts/build-mac.sh
-      - run: gh release upload "$GITHUB_REF_NAME" dist/TinyDictation.dmg --clobber
+    uses: ./.github/workflows/mac.yml
