@@ -1,4 +1,4 @@
-use crate::lang::Lang;
+use crate::{hotkey, lang::Lang};
 use serde::{Deserialize, Serialize};
 use std::{env, fs, path::{Path, PathBuf}};
 
@@ -10,11 +10,13 @@ pub struct Settings {
     pub translation: bool,
     /// What to translate into; None: type what was said.
     pub target: Option<Lang>,
+    /// Starts and stops a recording, as [`hotkey::parse`] reads it.
+    pub hotkey: String,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { lang: Lang::Ru, translation: false, target: None }
+        Settings { lang: Lang::Ru, translation: false, target: None, hotkey: hotkey::DEFAULT.into() }
     }
 }
 
@@ -60,7 +62,7 @@ mod tests {
 
     #[test]
     fn target_follows_the_language() {
-        let mut s = Settings { lang: Lang::Ru, translation: true, target: Some(Lang::Tg) };
+        let mut s = Settings { lang: Lang::Ru, translation: true, target: Some(Lang::Tg), ..Settings::default() };
         s.set_lang(Lang::Tg);
         assert_eq!(s.target, Some(Lang::Ru));
         s.set_lang(Lang::Ru);
@@ -75,9 +77,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(Settings::load(dir.path()), Settings::default());
         assert!(!Settings::default().translation);
-        let s = Settings { lang: Lang::Tg, translation: true, target: Some(Lang::Ru) };
+        let s = Settings { lang: Lang::Tg, translation: true, target: Some(Lang::Ru), hotkey: "F8".into() };
         s.save(dir.path()).unwrap();
         assert_eq!(Settings::load(dir.path()), s);
+        // from before there was a choice of hotkey
+        fs::write(dir.path().join("settings.json"), r#"{"lang":"tg"}"#).unwrap();
+        assert_eq!(Settings::load(dir.path()), Settings { lang: Lang::Tg, ..Settings::default() });
         fs::write(dir.path().join("settings.json"), "{\"lang\":\"xx\"").unwrap();
         assert_eq!(Settings::load(dir.path()), Settings::default());
     }

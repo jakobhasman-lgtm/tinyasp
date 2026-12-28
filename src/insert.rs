@@ -47,11 +47,35 @@ pub fn paste(text: &str) -> Result<(), String> {
     let saved = save(&mut clipboard);
     clipboard.set_text(text).map_err(|e| failed(e.to_string()))?;
     sleep(Duration::from_millis(50));
+    wait_for_released_keys();
     let pressed = press_paste(&mut keys).map_err(|e| failed(e.to_string()));
     // the other program reads the clipboard a moment after the keys
     sleep(Duration::from_millis(400));
     restore(&mut clipboard, saved);
     pressed
+}
+
+/// Keys of the hotkey that are still down would turn Ctrl+V into something else.
+#[cfg(windows)]
+fn wait_for_released_keys() {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetAsyncKeyState(key: i32) -> i16;
+    }
+    // Shift, Ctrl, Alt, both Win keys
+    const HELD: [i32; 5] = [0x10, 0x11, 0x12, 0x5B, 0x5C];
+    for _ in 0..100 {
+        // SAFETY: only reads the state of a key; it is negative while the key is down
+        if HELD.iter().all(|k| unsafe { GetAsyncKeyState(*k) } >= 0) {
+            return;
+        }
+        sleep(Duration::from_millis(20));
+    }
+}
+
+#[cfg(not(windows))]
+fn wait_for_released_keys() {
+    sleep(Duration::from_millis(150));
 }
 
 fn press_paste(keys: &mut Enigo) -> enigo::InputResult<()> {

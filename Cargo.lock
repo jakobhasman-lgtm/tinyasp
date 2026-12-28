@@ -4853,6 +4853,7 @@ dependencies = [
  "flate2",
  "futures-channel",
  "futures-util",
+ "global-hotkey",
  "hound",
  "icons",
  "llama-cpp-2",

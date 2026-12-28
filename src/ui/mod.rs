@@ -2,10 +2,12 @@
 
 mod components;
 mod focus;
+mod hotkey_setting;
 
 use crate::{
     app::{self, Command, Phase, Translation, View},
     download::TRANSLATION_MODEL,
+    hotkey,
     lang::Lang,
     settings::data_dir,
     translate::Translator,
@@ -13,20 +15,20 @@ use crate::{
 use components::*;
 use dioxus::{
     desktop::{
-        Config, HotKeyState, LogicalSize, WindowBuilder, WindowCloseBehaviour,
+        Config, LogicalSize, WindowBuilder, WindowCloseBehaviour,
         tao::dpi::PhysicalPosition,
         trayicon::{init_tray_icon, menu::{Menu, MenuItem}},
-        use_global_shortcut, use_tray_menu_event_handler, window,
+        use_tray_menu_event_handler, window,
     },
     prelude::*,
 };
 use futures_channel::mpsc::unbounded;
 use futures_util::StreamExt;
-use icons::{ArrowRight, Copy, Languages, Mic, Minus, Square, X};
+use hotkey_setting::{HotkeySetting, use_hotkey};
+use icons::{ArrowLeft, ArrowRight, Copy, Languages, Mic, Minus, Settings, Square, X};
 
 const CSS: &str = include_str!("../../assets/app.css");
 const SIZE: LogicalSize<f64> = LogicalSize::new(400.0, 316.0);
-const HOTKEY: &str = "CmdOrCtrl+Shift+Space";
 
 pub fn launch() {
     let look = WindowBuilder::new()
@@ -83,7 +85,7 @@ fn gigabytes(bytes: u64) -> String {
 
 #[component]
 fn Window() -> Element {
-    let (remote, mut view) = use_hook(|| {
+    let (remote, view) = use_hook(|| {
         let (tx, mut rx) = unbounded::<View>();
         let (remote, first) = app::start(data_dir(), move |v| {
             let _ = tx.unbounded_send(v);
@@ -101,16 +103,10 @@ fn Window() -> Element {
         focus::give_back();
     });
 
-    let hotkey = use_global_shortcut(HOTKEY, move |state| {
-        // on release: the keys are up again by the time the text is typed
-        if state == HotKeyState::Released {
-            send(Command::Toggle);
-        }
-    });
+    let shortcut = use_hotkey(send);
+    let mut taken = use_signal(|| false);
     use_hook(|| {
-        if hotkey.is_err() {
-            view.write().notice = Some("Сочетание клавиш занято другой программой. Кнопка работает".into());
-        }
+        taken.set(!shortcut.set(hotkey::parse(&view.peek().hotkey)));
         let menu = Menu::new();
         let _ = menu.append_items(&[&MenuItem::with_id("show", "Показать окно", true, None), &MenuItem::with_id("quit", "Выйти", true, None)]);
         init_tray_icon(menu, None);
@@ -122,24 +118,42 @@ fn Window() -> Element {
     });
 
     let v = view();
+    let settings_open = use_signal(|| false);
     rsx! {
         div { class: "flex flex-col h-full border",
-            Header {}
-            Recorder { view: v.clone(), send }
-            Said { view: v.clone(), send }
-            Settings { view: v, send }
+            Header { settings_open }
+            if settings_open() {
+                HotkeySetting { current: v.hotkey, shortcut, taken, send }
+            } else {
+                Recorder { view: v.clone(), send }
+                if taken() {
+                    p { class: "px-4 pb-2 text-xs text-destructive", role: "alert", "Сочетание клавиш занято другой программой. Выберите другое в настройках." }
+                }
+                Said { view: v.clone(), send }
+                Choices { view: v, send }
+            }
         }
     }
 }
 
 #[component]
-fn Header() -> Element {
+fn Header(settings_open: Signal<bool>) -> Element {
+    let action = if settings_open() { "Назад" } else { "Настройки" };
     rsx! {
         div {
             class: "flex items-center justify-between pl-4 pr-2 pt-2 shrink-0",
             onmousedown: move |_| window().drag(),
-            span { class: "text-xs font-medium text-muted-foreground", "Диктовка" }
-            div { onmousedown: move |e| e.stop_propagation(),
+            span { class: "text-xs font-medium text-muted-foreground", if settings_open() { "Настройки" } else { "Диктовка" } }
+            div { class: "flex gap-1", onmousedown: move |e| e.stop_propagation(),
+                Button {
+                    variant: ButtonVariant::Ghost,
+                    size: ButtonSize::IconXs,
+                    class: "text-muted-foreground",
+                    title: action,
+                    aria_label: action,
+                    onclick: move |_| settings_open.toggle(),
+                    if settings_open() { ArrowLeft {} } else { Settings {} }
+                }
                 Button {
                     variant: ButtonVariant::Ghost,
                     size: ButtonSize::IconXs,
@@ -167,7 +181,7 @@ fn Recorder(view: View, send: Callback<Command>) -> Element {
     };
     let action = if listening { "Остановить и вставить текст" } else { "Начать запись" };
     let ring = format!("transform: scale({:.3})", 1.0 + view.level * 0.35);
-    let keys: &[&str] = if cfg!(target_os = "macos") { &["⌘", "⇧", "Пробел"] } else { &["Ctrl", "Shift", "Пробел"] };
+    let keys = hotkey::labels(&hotkey::parse(&view.hotkey));
 
     rsx! {
         div { class: "flex items-center gap-4 px-4 py-2 shrink-0",
@@ -251,7 +265,7 @@ fn Said(view: View, send: Callback<Command>) -> Element {
 }
 
 #[component]
-fn Settings(view: View, send: Callback<Command>) -> Element {
+fn Choices(view: View, send: Callback<Command>) -> Element {
     let idle = view.phase == Phase::Idle;
     rsx! {
         div { class: "flex items-center gap-2 px-4 pb-4 h-13 shrink-0",

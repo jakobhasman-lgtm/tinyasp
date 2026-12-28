@@ -2,6 +2,7 @@ pub mod app;
 pub mod asr;
 pub mod audio;
 pub mod download;
+pub mod hotkey;
 pub mod insert;
 pub mod lang;
 pub mod resample;

@@ -20,7 +20,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     /// The button or the hotkey: start listening, or stop and type.
     Toggle,
@@ -31,6 +31,8 @@ pub enum Command {
     CancelDownload,
     DisableTranslation,
     Copy,
+    /// Remembers the hotkey; the window is what listens to it.
+    SetHotkey(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,6 +59,7 @@ pub struct View {
     pub phase: Phase,
     pub lang: Lang,
     pub target: Option<Lang>,
+    pub hotkey: String,
     pub translation: Translation,
     /// What was said, so far or in the end.
     pub text: String,
@@ -123,6 +126,7 @@ pub fn start(dir: PathBuf, show: impl Fn(View) + Send + 'static) -> (Remote, Vie
         phase: Phase::Loading,
         lang: settings.lang,
         target: settings.target,
+        hotkey: settings.hotkey.clone(),
         translation: Translation::Off,
         text: String::new(),
         translated: String::new(),
@@ -244,6 +248,11 @@ impl App {
                 if self.view.phase == Phase::Translating {
                     self.view.phase = Phase::Idle;
                 }
+                self.save();
+            }
+            Command::SetHotkey(hotkey) => {
+                self.settings.hotkey = hotkey.clone();
+                self.view.hotkey = hotkey;
                 self.save();
             }
             Command::Copy => {
